@@ -63,6 +63,9 @@ export const Register = () => {
     try {
       setLoading(true);
       const payload = { ...formData, role };
+      if (!payload.date_of_birth || payload.date_of_birth.trim() === '') {
+        delete payload.date_of_birth;
+      }
       await authApi.register(payload);
       setSuccess('Account created successfully! Redirecting to login...');
       setTimeout(() => navigate('/login'), 2000);
@@ -218,7 +221,7 @@ export const Register = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Phone Number</label>
               <input
@@ -228,6 +231,18 @@ export const Register = () => {
                 onChange={handleChange}
                 placeholder="+1 (555) 000-0000"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Date of Birth</label>
+              <input
+                type="date"
+                name="date_of_birth"
+                max={new Date().toISOString().split('T')[0]}
+                value={formData.date_of_birth}
+                onChange={handleChange}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
               />
             </div>
 

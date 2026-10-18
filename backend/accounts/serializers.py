@@ -46,6 +46,9 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
     confirm_password = serializers.CharField(write_only=True, min_length=6)
 
+    # Optional personal info
+    date_of_birth = serializers.DateField(required=False, allow_null=True)
+
     # Doctor specific registration fields
     specialty = serializers.CharField(required=False, allow_blank=True)
     license_number = serializers.CharField(required=False, allow_blank=True)
@@ -76,6 +79,13 @@ class RegisterSerializer(serializers.ModelSerializer):
             'clinic_address',
             'bio',
         ]
+
+    def to_internal_value(self, data):
+        # Convert empty string date_of_birth to None
+        if isinstance(data, dict) and data.get('date_of_birth') == '':
+            data = data.copy()
+            data['date_of_birth'] = None
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         if attrs.get('password') != attrs.get('confirm_password'):
