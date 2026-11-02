@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: medical_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
@@ -15,7 +15,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
-      timeout: 5s
+      timeout: 5s 
       retries: 5
 
   redis:
@@ -30,13 +30,13 @@ services:
       dockerfile: Dockerfile
     container_name: medcare_backend
     environment:
-      DEBUG: "True"
-      DJANGO_SECRET_KEY: "django-insecure-production-ready-key-change-in-env"
+      DEBUG: "${DEBUG:-False}"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       ALLOWED_HOSTS: "*"
       DB_ENGINE: "postgres"
       POSTGRES_DB: "medical_db"
       POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "postgrespassword"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_HOST: "db"
       POSTGRES_PORT: "5432"
       CELERY_BROKER_URL: "redis://redis:6379/0"
@@ -58,10 +58,11 @@ services:
     command: celery -A medical_system worker -l info
     environment:
       DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DB_ENGINE: "postgres"
       POSTGRES_DB: "medical_db"
       POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "postgrespassword"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_HOST: "db"
       POSTGRES_PORT: "5432"
       CELERY_BROKER_URL: "redis://redis:6379/0"
@@ -78,10 +79,11 @@ services:
     command: celery -A medical_system beat -l info
     environment:
       DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DB_ENGINE: "postgres"
       POSTGRES_DB: "medical_db"
       POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "postgrespassword"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_HOST: "db"
       POSTGRES_PORT: "5432"
       CELERY_BROKER_URL: "redis://redis:6379/0"

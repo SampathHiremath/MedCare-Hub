@@ -108,13 +108,12 @@ flowchart TD
 ## 🛠️ Tech Stack
 
 | Layer | Technologies |
-| :--- | :--- |
-| **Backend** | Python 3.11+, Django 6.x, Django REST Framework, SimpleJWT, python-dotenv |
-| **Frontend** | React 18, Vite, Tailwind CSS, Lucide React, Axios, React Router v6 |
-| **Database** | PostgreSQL 16 (Production / Docker) & SQLite (Zero-config local dev) |
-| **Async Jobs** | Celery 5.x, Redis 7.x |
-| **Testing** | Pytest, Pytest-Django, Django Test Runner (Concurrency Race Test) |
-| **Deployment** | Docker, Docker Compose, Nginx, Gunicorn |
+|---|---|
+| Backend | Python 3.14, Django 6.1.2, Django REST Framework, SimpleJWT |
+| Frontend | React 18, Vite, Tailwind CSS, Axios |
+| Database | PostgreSQL 16, SQLite |
+| Async Jobs | Celery 5.6.3, Redis 7 |
+| Deployment | Docker, Docker Compose, Nginx, Gunicorn |
 
 ---
 

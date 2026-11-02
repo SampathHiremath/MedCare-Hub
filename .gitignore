@@ -51,3 +51,16 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Secret and certificate files
+*.pem
+*.key
+
+# Frontend dependencies and build output
+node_modules/
+dist/
