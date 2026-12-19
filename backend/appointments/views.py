@@ -218,6 +218,87 @@ def doctor_availability_manage_view(request):
     return Response({'message': 'Availability deleted.'})
 
 
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def doctor_stats_view(request):
+    """Summary metrics for the logged-in doctor's dashboard."""
+    if not is_doctor_user(request.user):
+        return Response({'error': 'Doctor access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    doctor = request.user.doctor_profile
+    today = datetime.date.today()
+    appts = Appointment.objects.filter(doctor=doctor)
+
+    completed_count = appts.filter(status='COMPLETED').count()
+    total_earnings = float(completed_count * doctor.consultation_fee)
+
+    return Response({
+        'today_count': appts.filter(date=today).exclude(status='CANCELLED').count(),
+        'upcoming_count': appts.filter(status='CONFIRMED').count(),
+        'completed_count': completed_count,
+        'cancelled_count': appts.filter(status='CANCELLED').count(),
+        'unique_patients': appts.values('patient').distinct().count(),
+        'total_earnings': total_earnings,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def doctor_patients_view(request):
+    """List unique patients who have booked appointments with the logged-in doctor."""
+    if not is_doctor_user(request.user):
+        return Response({'error': 'Doctor access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    doctor = request.user.doctor_profile
+    appointments = (
+        Appointment.objects.filter(doctor=doctor)
+        .select_related('patient')
+        .order_by('-date', '-start_time')
+    )
+
+    search = request.query_params.get('search', '').strip().lower()
+    patients_map = {}
+
+    for appt in appointments:
+        p = appt.patient
+        full_name = p.get_full_name() or p.username
+        if search:
+            haystack = f"{full_name} {p.phone} {p.email} {p.address}".lower()
+            if search not in haystack:
+                continue
+
+        if p.id not in patients_map:
+            patients_map[p.id] = {
+                'id': p.id,
+                'name': full_name,
+                'email': p.email,
+                'phone': p.phone,
+                'gender': p.gender,
+                'date_of_birth': str(p.date_of_birth) if p.date_of_birth else None,
+                'address': p.address,
+                'total_visits': 0,
+                'completed_visits': 0,
+                'last_visit_date': str(appt.date),
+                'history': [],
+            }
+
+        entry = patients_map[p.id]
+        entry['total_visits'] += 1
+        if appt.status == 'COMPLETED':
+            entry['completed_visits'] += 1
+        entry['history'].append({
+            'id': appt.id,
+            'date': str(appt.date),
+            'start_time': appt.start_time.strftime('%H:%M'),
+            'status': appt.status,
+            'symptoms': appt.symptoms,
+            'doctor_prescription': appt.doctor_prescription,
+            'doctor_notes': appt.doctor_notes,
+        })
+
+    return Response(list(patients_map.values()))
+
+
 # ---------------------------------------------------------
 # Appointments (List, Book, Cancel, Complete)
 # ---------------------------------------------------------

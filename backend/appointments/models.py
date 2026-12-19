@@ -36,7 +36,7 @@ class DoctorProfile(models.Model):
     specialty = models.CharField(max_length=100, choices=SPECIALTY_CHOICES, default='General Medicine')
     license_number = models.CharField(max_length=100)
     experience_years = models.PositiveIntegerField(default=1)
-    consultation_fee = models.DecimalField(max_digits=10, decimal_places=2, default=50.00)
+    consultation_fee = models.DecimalField(max_digits=10, decimal_places=2, default=500.00)
     slot_duration_minutes = models.PositiveIntegerField(default=30)
     clinic_address = models.TextField(blank=True)
     bio = models.TextField(blank=True)

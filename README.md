@@ -123,11 +123,14 @@ Open `http://localhost:3000` in your browser.
 | Role | Username | Password |
 | :--- | :--- | :--- |
 | **Admin** | `admin` | `Admin123!` |
-| **Doctor (Approved)** | `dr_house` | `Doctor123!` |
-| **Doctor (Approved)** | `dr_meredith` | `Doctor123!` |
-| **Doctor (Pending)** | `dr_pending` | `Doctor123!` |
-| **Patient** | `john_doe` | `Patient123!` |
-| **Patient** | `emma_watson` | `Patient123!` |
+| **Doctor (Bengaluru, Approved)** | `dr_rajesh` | `Doctor123!` |
+| **Doctor (Kumbakonam Village, Approved)** | `dr_ananya` | `Doctor123!` |
+| **Doctor (Pune, Approved)** | `dr_vikram` | `Doctor123!` |
+| **Doctor (Anand, Approved)** | `dr_meera` | `Doctor123!` |
+| **Doctor (Warangal, Pending)** | `dr_suresh` | `Doctor123!` |
+| **Patient (Mysuru)** | `arjun_kumar` | `Patient123!` |
+| **Patient (Rampur Village)** | `lakshmi_devi` | `Patient123!` |
+| **Patient (Koregaon Village)** | `rohan_patil` | `Patient123!` |
 
 ---
 

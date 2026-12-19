@@ -44,6 +44,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
     patient_name = serializers.SerializerMethodField()
     patient_email = serializers.CharField(source='patient.email', read_only=True)
     patient_phone = serializers.CharField(source='patient.phone', read_only=True)
+    patient_address = serializers.CharField(source='patient.address', read_only=True)
+    patient_gender = serializers.CharField(source='patient.gender', read_only=True)
 
     class Meta:
         model = Appointment
@@ -57,6 +59,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'patient_name',
             'patient_email',
             'patient_phone',
+            'patient_address',
+            'patient_gender',
             'date',
             'start_time',
             'end_time',
