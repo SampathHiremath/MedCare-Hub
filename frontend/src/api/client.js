@@ -7,57 +7,40 @@ const api = axios.create({
   },
 });
 
-// Request interceptor: attach JWT access token
+// Attach DRF Auth Token to every request
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token');
+    const token = localStorage.getItem('auth_token');
     if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+      config.headers.Authorization = `Token ${token}`;
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: handle automatic token refresh
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      const refreshToken = localStorage.getItem('refresh_token');
-
-      if (refreshToken) {
-        try {
-          const res = await axios.post('/api/auth/refresh/', { refresh: refreshToken });
-          const newAccess = res.data.access;
-          localStorage.setItem('access_token', newAccess);
-          api.defaults.headers.common['Authorization'] = `Bearer ${newAccess}`;
-          originalRequest.headers['Authorization'] = `Bearer ${newAccess}`;
-          return api(originalRequest);
-        } catch (refreshErr) {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
-          localStorage.removeItem('user');
-          window.location.href = '/login';
-        }
-      } else {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user');
-      }
-    }
-    return Promise.reject(error);
+// Helper to extract the first readable error message from Django ModelForm / DRF errors
+export function getApiErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
+  const data = err?.response?.data;
+  if (!data) return fallback;
+  if (typeof data === 'string') return data;
+  if (data.error) return data.error;
+  if (data.detail) return data.detail;
+  if (typeof data === 'object') {
+    const firstKey = Object.keys(data)[0];
+    const value = data[firstKey];
+    const msg = Array.isArray(value) ? value[0] : value;
+    return firstKey === '__all__' ? String(msg) : `${firstKey}: ${msg}`;
   }
-);
+  return fallback;
+}
 
 export const authApi = {
   login: (data) => api.post('/auth/login/', data),
+  logout: () => api.post('/auth/logout/'),
   register: (data) => api.post('/auth/register/', data),
   getProfile: () => api.get('/auth/profile/'),
   updateProfile: (data) => api.patch('/auth/profile/', data),
-  changePassword: (data) => api.post('/auth/change-password/', data),
 };
 
 export const doctorApi = {
@@ -70,36 +53,23 @@ export const doctorApi = {
   getAvailabilities: () => api.get('/doctor/availabilities/'),
   addAvailability: (data) => api.post('/doctor/availabilities/', data),
   deleteAvailability: (id) => api.delete('/doctor/availabilities/', { params: { id } }),
+  getStats: () => api.get('/doctor/stats/'),
+  getMyPatients: (search) => api.get('/doctor/patients/', { params: search ? { search } : {} }),
 };
 
 export const appointmentApi = {
-  list: (params) => api.get('/appointments/', { params }),
-  getDetail: (id) => api.get(`/appointments/${id}/`),
+  list: () => api.get('/appointments/'),
   book: (data) => api.post('/appointments/', data),
-  cancel: (id, reason) => api.patch(`/appointments/${id}/`, { action: 'cancel', cancellation_reason: reason }),
-  complete: (id, data) => api.patch(`/appointments/${id}/`, { action: 'complete', ...data }),
-  getGoogleCalendarUrl: (id) => api.get(`/appointments/${id}/calendar/google/`),
-  downloadIcsUrl: (id) => `/api/appointments/${id}/calendar/ics/`,
-};
-
-export const waitlistApi = {
-  list: () => api.get('/waitlist/'),
-  join: (data) => api.post('/waitlist/', data),
-};
-
-export const reviewApi = {
-  create: (data) => api.post('/reviews/', data),
-};
-
-export const aiApi = {
-  checkSymptoms: (symptoms) => api.post('/ai-symptom-check/', { symptoms }),
+  cancel: (id, reason) =>
+    api.patch(`/appointments/${id}/`, { action: 'cancel', cancellation_reason: reason }),
+  complete: (id, data) =>
+    api.patch(`/appointments/${id}/`, { action: 'complete', ...data }),
 };
 
 export const adminApi = {
   getStats: () => api.get('/admin/stats/'),
-  approveDoctor: (doctorId, action) => api.post(`/admin/doctors/${doctorId}/action/`, { action }),
-  getAuditLogs: () => api.get('/admin/audit-logs/'),
-  triggerReminders: () => api.post('/admin/trigger-reminders/'),
+  approveDoctor: (doctorId, action) =>
+    api.post(`/admin/doctors/${doctorId}/action/`, { action }),
 };
 
 export default api;

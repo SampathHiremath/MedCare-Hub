@@ -15,18 +15,17 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    const token = localStorage.getItem('auth_token');
     if (token) {
-      authApi.getProfile()
+      authApi
+        .getProfile()
         .then((res) => {
           setUser(res.data);
           localStorage.setItem('user', JSON.stringify(res.data));
         })
         .catch(() => {
-          // Token expired or invalid
           setUser(null);
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
+          localStorage.removeItem('auth_token');
           localStorage.removeItem('user');
         })
         .finally(() => setLoading(false));
@@ -37,27 +36,24 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (username, password) => {
     const res = await authApi.login({ username, password });
-    const { access, refresh, user: userData } = res.data;
-    localStorage.setItem('access_token', access);
-    localStorage.setItem('refresh_token', refresh);
+    const { token, user: userData } = res.data;
+    localStorage.setItem('auth_token', token);
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
     return userData;
   };
 
-  const logout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+  const logout = async () => {
+    try {
+      if (localStorage.getItem('auth_token')) {
+        await authApi.logout();
+      }
+    } catch {
+      // Ignore network errors on logout
+    }
+    localStorage.removeItem('auth_token');
     localStorage.removeItem('user');
     setUser(null);
-  };
-
-  const updateUser = (updatedFields) => {
-    setUser((prev) => {
-      const updated = { ...prev, ...updatedFields };
-      localStorage.setItem('user', JSON.stringify(updated));
-      return updated;
-    });
   };
 
   const value = {
@@ -69,7 +65,6 @@ export const AuthProvider = ({ children }) => {
     isAdmin: user?.role === 'admin' || user?.is_staff,
     login,
     logout,
-    updateUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

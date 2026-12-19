@@ -1,12 +1,5 @@
 from django.contrib import admin
-from .models import (
-    DoctorProfile,
-    DoctorAvailability,
-    Appointment,
-    Waitlist,
-    Review,
-    AuditLog
-)
+from .models import DoctorProfile, DoctorAvailability, Appointment
 
 
 @admin.register(DoctorProfile)
@@ -27,22 +20,3 @@ class AppointmentAdmin(admin.ModelAdmin):
     list_display = ['id', 'doctor', 'patient', 'date', 'start_time', 'end_time', 'status']
     list_filter = ['status', 'date']
     search_fields = ['doctor__user__username', 'patient__username']
-
-
-@admin.register(Waitlist)
-class WaitlistAdmin(admin.ModelAdmin):
-    list_display = ['doctor', 'patient', 'date', 'preferred_time_range', 'status', 'created_at']
-    list_filter = ['status', 'date']
-
-
-@admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin):
-    list_display = ['doctor', 'patient', 'rating', 'created_at']
-    list_filter = ['rating']
-
-
-@admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
-    list_display = ['timestamp', 'user', 'action', 'ip_address']
-    list_filter = ['action']
-    readonly_fields = ['timestamp', 'user', 'action', 'ip_address', 'details']

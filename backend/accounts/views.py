@@ -1,96 +1,100 @@
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate
 from rest_framework import status, permissions
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .serializers import UserSerializer, RegisterSerializer
-from appointments.models import AuditLog
-
-User = get_user_model()
+from appointments.forms import DoctorProfileForm
+from .forms import RegisterForm, ProfileUpdateForm
+from .serializers import UserSerializer
 
 
-class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    def validate(self, attrs):
-        data = super().validate(attrs)
-        # Add extra user info to JWT response
-        data['user'] = UserSerializer(self.user).data
-        return data
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def register_view(request):
+    """Register a new patient or doctor using Django ModelForms."""
+    data = request.data.copy()
+    if data.get('date_of_birth') == '':
+        data['date_of_birth'] = None
+
+    user_form = RegisterForm(data)
+    if not user_form.is_valid():
+        return Response(user_form.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    role = user_form.cleaned_data.get('role', 'patient')
+
+    # Validate doctor profile fields with DoctorProfileForm before creating user
+    doctor_form = None
+    if role == 'doctor':
+        doctor_form = DoctorProfileForm(data)
+        if not doctor_form.is_valid():
+            return Response(doctor_form.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    user = user_form.save()
+
+    if role == 'doctor' and doctor_form is not None:
+        doctor = doctor_form.save(commit=False)
+        doctor.user = user
+        doctor.is_approved = False  # Admin approves before appearing in search
+        doctor.save()
+
+    return Response(
+        {
+            'message': 'Account registered successfully.',
+            'user': UserSerializer(user).data,
+        },
+        status=status.HTTP_201_CREATED,
+    )
 
 
-class CustomTokenObtainPairView(TokenObtainPairView):
-    serializer_class = CustomTokenObtainPairSerializer
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def login_view(request):
+    """Authenticate user and return a DRF Token."""
+    username = request.data.get('username', '').strip()
+    password = request.data.get('password', '')
 
-    def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
-        if response.status_code == 200:
-            user = User.objects.filter(username=request.data.get('username')).first()
-            if user:
-                AuditLog.objects.create(
-                    user=user,
-                    action='USER_LOGIN_SUCCESS',
-                    ip_address=request.META.get('REMOTE_ADDR', ''),
-                    details={'username': user.username, 'role': user.role}
-                )
-        return response
+    if not username or not password:
+        return Response(
+            {'error': 'Username and password are required.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
+    user = authenticate(username=username, password=password)
+    if not user:
+        return Response(
+            {'error': 'Invalid username or password.'},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
-class RegisterView(APIView):
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        serializer = RegisterSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.save()
-            AuditLog.objects.create(
-                user=user,
-                action='USER_REGISTERED',
-                ip_address=request.META.get('REMOTE_ADDR', ''),
-                details={'username': user.username, 'role': user.role}
-            )
-            return Response(
-                {
-                    "message": "User registered successfully.",
-                    "user": UserSerializer(user).data
-                },
-                status=status.HTTP_201_CREATED
-            )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-class ProfileView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request):
-        serializer = UserSerializer(request.user)
-        return Response(serializer.data)
-
-    def patch(self, request):
-        serializer = UserSerializer(request.user, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response({
+        'token': token.key,
+        'user': UserSerializer(user).data,
+    })
 
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
-def change_password(request):
-    user = request.user
-    old_password = request.data.get('old_password')
-    new_password = request.data.get('new_password')
+def logout_view(request):
+    """Delete the user's current auth token."""
+    Token.objects.filter(user=request.user).delete()
+    return Response({'message': 'Logged out successfully.'})
 
-    if not old_password or not new_password:
-        return Response({'error': 'Both old and new passwords are required.'}, status=400)
 
-    if not user.check_password(old_password):
-        return Response({'error': 'Current password does not match.'}, status=400)
+@api_view(['GET', 'PATCH'])
+@permission_classes([permissions.IsAuthenticated])
+def profile_view(request):
+    """Get or update the authenticated user's profile using ProfileUpdateForm."""
+    if request.method == 'GET':
+        return Response(UserSerializer(request.user).data)
 
-    if len(new_password) < 6:
-        return Response({'error': 'New password must be at least 6 characters.'}, status=400)
+    data = request.data.copy()
+    if data.get('date_of_birth') == '':
+        data['date_of_birth'] = None
 
-    user.set_password(new_password)
-    user.save()
-    return Response({'message': 'Password updated successfully.'})
+    form = ProfileUpdateForm(data, instance=request.user)
+    if form.is_valid():
+        user = form.save()
+        return Response(UserSerializer(user).data)
+    return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)

@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -13,7 +13,14 @@ import { DoctorDetail } from './pages/DoctorDetail';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { DoctorDashboard } from './pages/DoctorDashboard';
 import { AdminDashboard } from './pages/AdminDashboard';
-import { SymptomCheckerPage } from './pages/SymptomCheckerPage';
+
+// Doctors should stay inside the Doctor Portal instead of seeing patient booking pages
+const PatientAreaRoute = ({ children }) => {
+  const { isDoctor, loading } = useAuth();
+  if (loading) return null;
+  if (isDoctor) return <Navigate to="/doctor/dashboard" replace />;
+  return children;
+};
 
 function App() {
   return (
@@ -23,15 +30,33 @@ function App() {
           <Navbar />
           <main className="flex-1">
             <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<Home />} />
+              <Route
+                path="/"
+                element={
+                  <PatientAreaRoute>
+                    <Home />
+                  </PatientAreaRoute>
+                }
+              />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route path="/doctors" element={<DoctorsList />} />
-              <Route path="/doctors/:id" element={<DoctorDetail />} />
-              <Route path="/symptom-checker" element={<SymptomCheckerPage />} />
+              <Route
+                path="/doctors"
+                element={
+                  <PatientAreaRoute>
+                    <DoctorsList />
+                  </PatientAreaRoute>
+                }
+              />
+              <Route
+                path="/doctors/:id"
+                element={
+                  <PatientAreaRoute>
+                    <DoctorDetail />
+                  </PatientAreaRoute>
+                }
+              />
 
-              {/* Protected Routes */}
               <Route
                 path="/patient/dashboard"
                 element={
@@ -57,7 +82,6 @@ function App() {
                 }
               />
 
-              {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

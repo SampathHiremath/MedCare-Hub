@@ -1,243 +1,151 @@
-# MedCare Hub — Enterprise Medical Appointment & Telehealth System
+# MedCare Hub — Simple Medical Appointment Booking System
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B%20%7C%203.14-blue.svg)](https://www.python.org/)
-[![Django](https://img.shields.io/badge/Django-6.0%2B-green.svg)](https://www.djangoproject.com/)
-[![React](https://img.shields.io/badge/React-18.3-61dafb.svg)](https://reactjs.org/)
-[![Vite](https://img.shields.io/badge/Vite-6.0-646cff.svg)](https://vitejs.dev/)
-[![Docker](https://img.shields.io/badge/Docker-Enabled-blue.svg)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+A clean, interview-friendly full-stack web application built strictly with:
+- **Django** + **Django ModelForms** (validation & saving)
+- **Django REST Framework** (REST API + simple Token Authentication)
+- **MySQL** (relational database)
+- **React.js** (frontend SPA built with Vite & Tailwind CSS)
 
-An enterprise-grade, interview-ready full-stack Medical Appointment & Telehealth platform built with **Python (Django & Django REST Framework)**, **React.js**, **PostgreSQL/SQLite**, and **Celery + Redis**.
-
-Designed specifically to demonstrate advanced software engineering principles beyond basic CRUD: **database row-level concurrency locking**, **asynchronous background jobs**, **RFC 5545 calendar exports**, **WebRTC telehealth video generation**, and **AI symptom-to-specialty triage**.
+Everything extra (Celery, Redis, Docker, PostgreSQL, SQLite, JWT, AI Symptom Checker, Video Calls, Calendar Export, Waitlists, Reviews, Audit Logs) has been removed so the codebase is easy to understand and explain in an interview.
 
 ---
 
-## 🚀 Key Highlights & Architectural Standouts
+## Project Structure
 
-### 1. 🛡️ Concurrency-Safe Slot Booking (No Double-Bookings)
-In a high-traffic healthcare system, two patients clicking the exact same open time slot at the exact same millisecond must not create a double-booking.
-MedCare implements a **two-tier defense in depth**:
-1. **Application Layer (Row-Level DB Locking)**: Uses `transaction.atomic()` combined with `select_for_update()` on the doctor's profile row to serialize concurrent booking transactions.
-2. **Database Layer (Hard Constraint)**: A partial database unique constraint:
-   ```python
-   models.UniqueConstraint(
-       fields=['doctor', 'date', 'start_time'],
-       condition=~models.Q(status='CANCELLED'),
-       name='unique_active_doctor_appointment_slot'
-   )
-   ```
-If a race condition occurs, exactly one transaction succeeds while the competing attempt receives an immediate `409 Conflict` HTTP response (`SlotConflictException`), prompting the user to select another open slot without corrupting database state.
-
-### 2. ⚡ Background Jobs & Automated Reminders (Celery + Redis)
-- **24-Hour & 1-Hour Automated Email Alerts**: Asynchronous worker tasks periodically scan upcoming appointments and dispatch reminders to reduce clinic no-show rates.
-- **Waitlist Notification on Cancellation**: When an appointment is cancelled, the background task finds patients on the waitlist for that doctor and date, updates their status, and automatically emails them priority notification of the opened slot.
-- **Zero-Dependency Fallback**: Can run fully asynchronous via Celery or synchronously via the Django management command:
-  ```bash
-  python manage.py send_appointment_reminders
-  ```
-
-### 3. 🤖 AI Clinical Symptom-to-Specialty Triage
-- Accepts natural language symptom descriptions (e.g., *"I have acute chest pressure radiating to my left arm with heart palpitations"*).
-- Extracts clinical keyword clusters and classifies triage urgency:
-  - **EMERGENCY**: Immediate medical evaluation recommended.
-  - **URGENT**: Consultation needed within 24–48 hours.
-  - **ROUTINE**: Standard primary or specialist care.
-- Suggests 3–4 tailored questions for the patient to ask their doctor during the consultation.
-- Displays a prominent medical disclaimer stating the triage tool is for informational preparation and not formal medical diagnosis.
-
-### 4. 📹 Telehealth & Calendar Integration
-- **WebRTC Video Rooms**: Every confirmed appointment automatically generates a secure, unique Jitsi Meet room (`https://meet.jit.si/medcare-{uuid}`). Patients and clinicians can launch the consultation in an embedded view or in a new window.
-- **Calendar Synchronization**:
-  - **RFC 5545 (.ics)**: Standard format download that directly imports into Apple Calendar, Outlook, and mobile devices.
-  - **1-Click Google Calendar**: Pre-formatted URL with start/end timestamps, doctor name, and direct telehealth link.
-
-### 5. 👥 Role-Based Access Control (RBAC)
-- **Patient**: Discover doctors, run AI triage, book slots, join telehealth calls, cancel appointments, view prescriptions, and leave 5-star reviews.
-- **Doctor**: Manage weekly schedule windows (e.g., Mon 09:00–13:00), configure custom slot durations (15, 30, 45, 60 min), set consultation fees, view patient rosters, and prescribe treatments.
-- **Admin**: Review and approve/suspend doctor licenses, inspect busiest clinic hours telemetry (08:00–18:00 distribution), monitor revenue, and inspect immutable security audit logs.
-
-> [!NOTE]
-> **Data Privacy Notice**: This system uses realistic synthetic dummy data generated by the seeder script. No real Protected Health Information (PHI) is collected or stored.
-
----
-
-## 🏗️ System Architecture
-
-```mermaid
-flowchart TD
-    subgraph Frontend["React.js Frontend (Vite + Tailwind CSS)"]
-        UI["SPA Interface (Port 3000)"]
-        AUTH_CTX["AuthContext (JWT Tokens)"]
-        API_CLIENT["Axios Client (with Auto-Refresh Interceptor)"]
-    end
-
-    subgraph Backend["Django REST Framework API (Port 8000)"]
-        JWT_AUTH["SimpleJWT Authentication"]
-        VIEWS["API Endpoints & RBAC Permissions"]
-        CONCURRENCY["Concurrency Engine (select_for_update)"]
-        AI_ENGINE["AI Symptom Triage Analyzer"]
-        CALENDAR["iCal (.ics) & Google Calendar Generator"]
-    end
-
-    subgraph Async["Background Tasks"]
-        CELERY["Celery Worker"]
-        BEAT["Celery Beat Scheduler"]
-        REDIS[("Redis Broker & Cache (Port 6379)")]
-    end
-
-    subgraph Database["Relational Storage"]
-        DB[("PostgreSQL / SQLite")]
-    end
-
-    UI --> API_CLIENT
-    API_CLIENT --> VIEWS
-    VIEWS --> JWT_AUTH
-    VIEWS --> CONCURRENCY
-    VIEWS --> AI_ENGINE
-    VIEWS --> CALENDAR
-    CONCURRENCY --> DB
-    VIEWS --> CELERY
-    CELERY --> REDIS
-    BEAT --> REDIS
-    CELERY --> DB
+```text
+Medcare Hub/
+├── backend/
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── .env.example
+│   ├── medical_system/        # Django project settings & root URLs
+│   ├── accounts/              # Custom User model, ModelForms, Auth API (Token)
+│   └── appointments/          # DoctorProfile, DoctorAvailability, Appointment models, ModelForms & API
+└── frontend/
+    ├── package.json
+    ├── vite.config.js         # Proxies /api -> http://127.0.0.1:8000
+    └── src/
+        ├── api/client.js      # Axios client with Token auth header
+        ├── context/AuthContext.jsx
+        ├── components/        # Navbar, Footer, DoctorCard, ProtectedRoute
+        └── pages/             # Home, Login, Register, DoctorsList, DoctorDetail, Dashboards
 ```
 
 ---
 
-## 🛠️ Tech Stack
+## How to Explain This Project in an Interview
 
-| Layer | Technologies |
-|---|---|
-| Backend | Python 3.14, Django 6.1.2, Django REST Framework, SimpleJWT |
-| Frontend | React 18, Vite, Tailwind CSS, Axios |
-| Database | PostgreSQL 16, SQLite |
-| Async Jobs | Celery 5.6.3, Redis 7 |
-| Deployment | Docker, Docker Compose, Nginx, Gunicorn |
+1. **Models (`models.py`)**:
+   - `accounts.User` — Extends `AbstractUser` with `role` (`patient`, `doctor`, `admin`), `phone`, `date_of_birth`, `gender`, `address`.
+   - `appointments.DoctorProfile` — One-to-one with `User`, stores specialty, license number, experience, consultation fee, slot duration, clinic address, and `is_approved`.
+   - `appointments.DoctorAvailability` — Stores weekly working windows (`day_of_week`, `start_time`, `end_time`) per doctor.
+   - `appointments.Appointment` — Connects a `patient` and `doctor` on a `date` and time slot with `status` (`CONFIRMED`, `COMPLETED`, `CANCELLED`), symptoms, notes, and prescription.
+
+2. **Django ModelForms (`forms.py`)**:
+   - `RegisterForm` — Validates registration data, prevents self-registering as admin, checks matching passwords, and hashes the password in `save()`.
+   - `ProfileUpdateForm` — Updates user profile details.
+   - `DoctorProfileForm` — Validates slot duration (`15/30/45/60` mins) and non-negative fee.
+   - `DoctorAvailabilityForm` — Ensures end time is after start time and blocks duplicate schedule windows.
+   - `AppointmentBookingForm` — Checks doctor approval, future date, doctor availability on that weekday/time, prevents double booking the same slot, and auto-computes `end_time`.
+   - `AppointmentCompleteForm` — Saves doctor prescription and clinical notes.
+
+3. **Django REST API (`views.py` + `serializers.py`)**:
+   - Uses DRF `ModelSerializer`s to convert Django model objects to JSON for React.
+   - Uses DRF built-in `TokenAuthentication` — `/api/auth/login/` returns a token that React sends in `Authorization: Token <key>`.
+   - Reuses Django `ModelForm`s inside API views for validation and saving.
+
+4. **MySQL Database**:
+   - Connected using `mysqlclient` (`django.db.backends.mysql`) configured via environment variables in `.env`.
+
+5. **React.js Frontend**:
+   - Uses `react-router-dom` for routing and `ProtectedRoute` for role-based dashboards.
+   - Stores the auth token and user in `localStorage` via `AuthContext`.
+   - Displays form validation errors returned by Django ModelForms directly in the UI.
 
 ---
 
-## 🏁 Quick Start (Local Development)
+## Setup Instructions
 
-### 1. Backend Setup
-```bash
-# Clone the repository
-git clone https://github.com/your-username/medical-appointment.git
-cd medical-appointment
+### 1. Create MySQL Database
+Log into MySQL and run:
+```sql
+CREATE DATABASE medcare_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-# Create & activate Python virtual environment
-python -m venv venv
-# Windows:
+### 2. Backend Setup
+Create `backend/.env` (copy from `backend/.env.example`) and set your MySQL credentials:
+```env
+DJANGO_SECRET_KEY=your-secret-key
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+
+MYSQL_DATABASE=medcare_db
+MYSQL_USER=root
+MYSQL_PASSWORD=your_mysql_password
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+```
+
+Then run:
+```powershell
+# Activate virtual environment
 .\venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
 
-# Install dependencies
+# Install backend dependencies
 pip install -r backend/requirements.txt
 
-# Run migrations
+# Generate & apply migrations to MySQL
 cd backend
+python manage.py makemigrations
 python manage.py migrate
 
-# Seed realistic dummy data (doctors, schedules, patients, reviews)
+# Seed sample data
 python manage.py seed_data
 
-# Start the Django backend server (runs on http://127.0.0.1:8000)
+# Run Django server
 python manage.py runserver
 ```
 
-### 2. Frontend Setup
-In a new terminal window:
-```bash
-cd medical-appointment/frontend
-
-# Install node dependencies
+### 3. Frontend Setup
+Open a new terminal:
+```powershell
+cd frontend
 npm install
-
-# Start Vite dev server (runs on http://localhost:3000)
 npm run dev
 ```
 
-Visit **`http://localhost:3000`** in your browser.
+Open `http://localhost:3000` in your browser.
 
 ---
 
-## 🔑 Pre-Seeded Demo Accounts
+## Demo Accounts (after `seed_data`)
 
-The `python manage.py seed_data` command creates ready-to-test accounts. Click the **Demo Test Credentials** button on the Login page to autofill any of these:
-
-| Role | Username | Password | Notes |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `Admin123!` | Accesses admin analytics, doctor approvals, and audit logs |
-| **Doctor** | `dr_house` | `Doctor123!` | Cardiologist (Approved, has active schedules & reviews) |
-| **Doctor** | `dr_meredith` | `Doctor123!` | General Medicine (Approved, has appointments) |
-| **Doctor** | `dr_pending` | `Doctor123!` | Orthopedics (**Pending Approval** for testing admin verification) |
-| **Patient** | `john_doe` | `Patient123!` | Has upcoming and completed appointments |
-| **Patient** | `emma_watson`| `Patient123!` | Has active appointments and waitlists |
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| **Admin** | `admin` | `Admin123!` |
+| **Doctor (Approved)** | `dr_house` | `Doctor123!` |
+| **Doctor (Approved)** | `dr_meredith` | `Doctor123!` |
+| **Doctor (Pending)** | `dr_pending` | `Doctor123!` |
+| **Patient** | `john_doe` | `Patient123!` |
+| **Patient** | `emma_watson` | `Patient123!` |
 
 ---
 
-## 🧪 Automated Test Suite
+## API Endpoints
 
-MedCare includes automated tests covering **concurrency race conditions**, **AI triage scoring**, and **calendar RFC 5545 formatting**:
-
-```bash
-cd backend
-python manage.py test appointments
-```
-
-### What the Concurrency Test Proves:
-`appointments.tests.ConcurrencyAndBookingTestCase.test_concurrent_slot_booking_race_condition` spawns multiple parallel OS threads simultaneously attempting to book the exact same doctor and slot. The test asserts that:
-- Exactly **1 booking succeeds** (`201 Created`).
-- The competing thread is rejected with **`SlotConflictException`** (`409 Conflict`).
-- The database contains strictly **1 active record** for that slot.
-
----
-
-## 🐳 Docker Compose Deployment
-
-Run the complete stack (Postgres, Redis, Django, Celery Worker, Celery Beat, React Nginx) with a single command:
-
-```bash
-docker-compose up --build
-```
-
-- **Frontend Portal**: `http://localhost:3000`
-- **Django REST API**: `http://localhost:8000/api/`
-- **Django Admin**: `http://localhost:8000/admin/`
-
----
-
-## 📡 API Reference Overview
-
-### Authentication (`/api/auth/`)
-- `POST /api/auth/login/` — Authenticate and receive JWT access & refresh tokens along with user profile
-- `POST /api/auth/register/` — Register new Patient or Doctor (with license details)
-- `GET /api/auth/profile/` — Fetch current user profile
-- `PATCH /api/auth/profile/` — Update user details
-
-### Doctors & Availability (`/api/`)
-- `GET /api/doctors/` — Public directory of approved doctors (filter by specialty, search name, sort by fee/rating)
-- `GET /api/doctors/<id>/` — Doctor profile, reviews, and working schedule
-- `GET /api/doctors/<id>/slots/?date=YYYY-MM-DD` — Real-time discrete slot availability for a given date
-- `GET/POST/DELETE /api/doctor/availabilities/` — Clinician schedule manager
-- `PATCH /api/doctor/profile/` — Update consultation fee and slot duration
-
-### Appointments (`/api/appointments/`)
-- `GET /api/appointments/` — List appointments for current authenticated user
-- `POST /api/appointments/` — **Concurrency-safe slot reservation**
-- `PATCH /api/appointments/<id>/` — Cancel appointment (triggers waitlist notification) or complete consultation
-- `GET /api/appointments/<id>/calendar/ics/` — Download RFC 5545 `.ics` file
-- `GET /api/appointments/<id>/calendar/google/` — Pre-filled Google Calendar URL
-
-### AI & Admin (`/api/`)
-- `POST /api/ai-symptom-check/` — Natural language symptom triage
-- `GET /api/admin/stats/` — System analytics, revenue, busiest hours telemetry
-- `POST /api/admin/doctors/<id>/action/` — Approve or suspend a doctor
-- `GET /api/admin/audit-logs/` — Security and clinical audit logs
-- `POST /api/admin/trigger-reminders/` — Manually trigger background email scan
-
----
-
-## 📄 License
-This project is licensed under the MIT License.
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/register/` | Register patient or doctor (`RegisterForm`, `DoctorProfileForm`) |
+| `POST` | `/api/auth/login/` | Login and get DRF Token |
+| `POST` | `/api/auth/logout/` | Logout (deletes token) |
+| `GET/PATCH` | `/api/auth/profile/` | Get or update user profile (`ProfileUpdateForm`) |
+| `GET` | `/api/specialties/` | List medical specialties |
+| `GET` | `/api/doctors/` | List/filter doctors |
+| `GET` | `/api/doctors/<id>/` | Doctor details & weekly schedule |
+| `GET` | `/api/doctors/<id>/slots/?date=YYYY-MM-DD` | Available time slots for a date |
+| `GET/PATCH` | `/api/doctor/profile/` | Doctor updates own profile (`DoctorProfileForm`) |
+| `GET/POST/DELETE` | `/api/doctor/availabilities/` | Doctor manages schedule (`DoctorAvailabilityForm`) |
+| `GET/POST` | `/api/appointments/` | List or book appointment (`AppointmentBookingForm`) |
+| `GET/PATCH` | `/api/appointments/<id>/` | View, cancel, or complete appointment (`AppointmentCompleteForm`) |
+| `GET` | `/api/admin/stats/` | Summary counts & revenue |
+| `POST` | `/api/admin/doctors/<id>/action/` | Approve or suspend doctor |
